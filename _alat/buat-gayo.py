@@ -8,6 +8,7 @@ TUJUAN = os.path.join(os.path.dirname(__file__), '..', 'index.html')
 MESIN = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'transliterasi.js'))
 LEBAR = json.load(open(os.path.join(os.path.dirname(__file__), 'lebar.json')))
 s = open(SUMBER).read()
+s = re.sub(r'((?:fonts/[\w.-]+\.woff2|transliterasi\.js))\?v=[0-9a-f]+', r'\1', s)
 # Buang bagian khusus Jawa (pangrangkep, tanda hiasan) yang ditandai JAWA-SAJA
 s = re.sub(r'(?m)^[ \t]*(?:<!-- JAWA-SAJA -->.*?<!-- /JAWA-SAJA -->|/\* JAWA-SAJA \*/.*?/\* /JAWA-SAJA \*/)\n|<!-- JAWA-SAJA -->.*?<!-- /JAWA-SAJA -->|/\* JAWA-SAJA \*/.*?/\* /JAWA-SAJA \*/', '', s, flags=re.S)
 
@@ -191,7 +192,14 @@ rep('<a href="#paribasan">Paribasan</a><a href="#huruf">Huruf</a><a href="#tanya
 rep('<p class="lead">Ketik dalam huruf Latin, aksara Jawa langsung muncul, lengkap dengan pasangan dan sandhangan. Bisa juga sebaliknya, dari aksara ke Latin.</p>',
     '<p class="lead">Rasi Gayo, aksara untuk bahasa Gayo dari dataran tinggi Aceh. Ketik dalam huruf Latin, aksara Gayo langsung muncul, huruf demi huruf. <a href="#belum-unicode">Belum ada di Unicode</a>, jadi tulisannya hanya tampil dengan font Lut Tawar buatan situs ini.</p>')
 seg = json.loads(subprocess.check_output(['node', '-e', 'const K=require(%s);console.log(JSON.stringify(K.analisis("Rasi Gayo").map(s=>[s.a,s.l])))' % json.dumps(MESIN)]))
-spans = ''.join(f'<span data-l="{l}">{a}</span>' if l.strip() else ' ' for a, l in seg)
+# Vokal menempel pada konsonan di depannya (kerning font), jadi keduanya disatukan dalam satu span agar tetap tersambung
+gabung = []
+for a_, l_ in seg:
+    if gabung and l_.strip() and a_ and 0xE140 <= ord(a_[0]) <= 0xE148 and gabung[-1][1].strip() and not (0xE140 <= ord(gabung[-1][0][-1]) <= 0xE148):
+        gabung[-1] = [gabung[-1][0] + a_, gabung[-1][1] + l_]
+    else:
+        gabung.append([a_, l_])
+spans = ''.join(f'<span data-l="{l}">{a}</span>' if l.strip() else ' ' for a, l in gabung)
 potong('<button type="button" class="hero-aks aks" id="hero-aks" aria-label="Tulis Aksara Jawa di kotak Latin">', '</button>',
        f'<button type="button" class="hero-aks aks" id="hero-aks" aria-label="Tulis Rasi Gayo di kotak Latin">{spans}</button>')
 
@@ -342,7 +350,7 @@ HURUF_HTML = f'''<section class="ref" id="huruf"><div class="wrap">
     <h2>Huruf aksara Gayo</h2>
     <span class="aks" aria-hidden="true">{JUDUL}</span>
     <p class="cat">Klik huruf untuk menambahkannya ke kotak Latin.</p>
-    <p class="cat">Bentuk huruf mengikuti tabel huruf vokal dan konsonan dalam buku seminar Tulisen Rasi Gayo (2017), digambar ulang dengan goresan bulat. Kodenya di Area Penggunaan Pribadi Unicode, karena Rasi Gayo belum ada di Unicode.</p>
+    <p class="cat">Bentuk huruf mengikuti tabel huruf vokal dan konsonan dalam buku seminar Tulisen Rasi Gayo (2017). Gaya goresannya dirapikan mengikuti tabel Aksara Gayo yang beredar di grup Omniglot. Kodenya di Area Penggunaan Pribadi Unicode, karena Rasi Gayo belum ada di Unicode.</p>
   </div>
   <h3>Huruf vokal <span class="aks" aria-hidden="true">{VOKAL_A}</span><small>9 vokal, semuanya garis miring dengan pembeda di ujung atas</small></h3>
   <div class="grid" id="g-wyanjana"></div>
@@ -376,8 +384,8 @@ FAQ = [
      'Kesembilan huruf vokal berbentuk garis miring ke kanan atas, dan dibedakan oleh ujung atasnya: polos untuk a, bergaris mendatar untuk i, berlingkar kecil untuk u, berlingkar ke kiri untuk o, bercabang untuk ö, dan seterusnya. Bunyi sengau ng berupa lingkaran dan ny lingkaran bertitik. Konsonannya sederhana: t seperti tanda tambah, k seperti tanda kurang dari, r dua garis mendatar, n seperti atap, m segitiga. Tabel aslinya mencatat huruf f, v, q, x, z tidak ditemukan dan menyarankan ph, p, k, ks, dan j.',
      f'Kesembilan huruf vokal berbentuk garis miring ke kanan atas, dan dibedakan oleh ujung atasnya: polos untuk a, bergaris mendatar untuk i, berlingkar kecil untuk u, berlingkar ke kiri untuk o, bercabang untuk ö, dan seterusnya. Bunyi sengau <b>ng</b> berupa lingkaran dan <b>ny</b> lingkaran bertitik: <i>nyanyi</i> {A_(C_NYANYI)}. Konsonannya sederhana: t seperti tanda tambah, k seperti tanda kurang dari, r dua garis mendatar, n seperti atap, m segitiga: <i>Takengon</i> {A_(C_TAKENGON)}. Tabel aslinya mencatat huruf f, v, q, x, z tidak ditemukan dan menyarankan ph, p, k, ks, dan j: <i>fikir</i> {A_(C_FIKIR)}.'),
     ('Dari mana bentuk huruf di situs ini?',
-     'Font Lut Tawar digambar oleh Mahesa Muhammad Elba dengan goresan bulat, mengikuti tabel huruf vokal dan konsonan serta contoh kalimat dalam buku seminar Tulisen Rasi Gayo yang difoto di Wikimedia Commons. Nama font diambil dari Danau Lut Tawar di Takengon. Font ini berlisensi SIL Open Font License 1.1.',
-     'Font <b>Lut Tawar</b> digambar oleh Mahesa Muhammad Elba dengan goresan bulat, mengikuti tabel huruf vokal dan konsonan serta contoh kalimat dalam buku seminar <i>Tulisen Rasi Gayo</i> yang difoto di Wikimedia Commons. Nama font diambil dari Danau Lut Tawar di Takengon. Font ini berlisensi SIL Open Font License 1.1.<br><small>' + SUMBER_HTML + '</small>'),
+     'Font Lut Tawar digambar oleh Mahesa Muhammad Elba dengan goresan bulat, mengikuti tabel huruf vokal dan konsonan serta contoh kalimat dalam buku seminar Tulisen Rasi Gayo yang difoto di Wikimedia Commons. Gaya goresannya dirapikan mengikuti tabel Aksara Gayo yang beredar di grup Omniglot. Di tabel itu ng dan ny tertukar; di sini ng tetap lingkaran dan ny lingkaran bertitik, sesuai tabel seminar. Nama font diambil dari Danau Lut Tawar di Takengon. Font ini berlisensi SIL Open Font License 1.1.',
+     'Font <b>Lut Tawar</b> digambar oleh Mahesa Muhammad Elba dengan goresan bulat, mengikuti tabel huruf vokal dan konsonan serta contoh kalimat dalam buku seminar <i>Tulisen Rasi Gayo</i> yang difoto di Wikimedia Commons. Gaya goresannya dirapikan mengikuti tabel <i>Aksara Gayo</i> yang beredar di grup Omniglot. Di tabel itu ng dan ny tertukar; di sini ng tetap lingkaran dan ny lingkaran bertitik, sesuai tabel seminar. Nama font diambil dari Danau Lut Tawar di Takengon. Font ini berlisensi SIL Open Font License 1.1.<br><small>' + SUMBER_HTML + '</small>'),
     ('Apakah Rasi Gayo punya angka dan tanda baca?',
      'Tabel Rasi Gayo yang kami temukan tidak memuat angka maupun tanda baca. Di situs ini angka dan tanda baca Latin dibiarkan apa adanya.',
      'Tabel Rasi Gayo yang kami temukan tidak memuat angka maupun tanda baca. Di situs ini angka dan tanda baca Latin dibiarkan apa adanya.'),
